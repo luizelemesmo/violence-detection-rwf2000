@@ -1,89 +1,106 @@
 # Detecção de Violência em Vídeos (RWF-2000)
 
-Projeto de visão computacional pra detectar violência em vídeos de vigilância usando o dataset **RWF-2000**.
-A ideia é usar uma ResNet18 pra extrair features de cada frame e fazer a média das predições (late fusion). Simples e funciona bem.
+Implementação de um sistema de detecção de violência em vídeos utilizando Deep Learning e o dataset **RWF-2000**.
+O projeto utiliza uma **ResNet18** como extrator de características frame-a-frame, combinando as predições através de uma estratégia de *Late Fusion* (média dos scores) para classificar o vídeo inteiro.
 
-## Dataset
+## Sobre o Dataset
 
-O dataset RWF-2000 tem uns 2000 vídeos de 5 segundos (30fps) divididos em duas classes:
-- **Fight** (briga/violência física)
-- **NonFight** (movimento normal, abraços etc - pra confundir o modelo)
+O **RWF-2000** contém 2000 clipes de vídeo capturados por câmeras de vigilância, com duração de 5 segundos (30 fps), divididos em:
+- **Fight**: Cenas com agressão física e violência.
+- **NonFight**: Cenas de movimento intenso, interações normais ou abraços (classes difíceis para evitar falsos positivos).
 
-> **Importante**: O dataset tem ~2GB, então não tá no repo.
-> Baixe no [Papers With Code](https://paperswithcode.com/dataset/rwf-2000) e jogue na pasta `RWF-2000/`.
-> A estrutura tem que ficar assim:
-> `train/Fight`, `train/NonFight`, `val/Fight`, `val/NonFight`.
+> **Atenção**: O dataset não está incluído neste repositório devido ao tamanho (~2GB).
+> É necessário baixá-lo via [Papers With Code](https://paperswithcode.com/dataset/rwf-2000) ou fonte oficial e organizá-lo na pasta `RWF-2000/`.
 
-## Como rodar
+Estrutura esperada:
+```
+RWF-2000/
+  ├── train/
+  │   ├── Fight/
+  │   └── NonFight/
+  └── val/
+      ├── Fight/
+      └── NonFight/
+```
 
-### 1. Setup
+## Configuração do Ambiente
 
-Cria um venv aí pra não bagunçar seu sistema:
+Recomenda-se o uso de um ambiente virtual para isolar as dependências.
 
 ```bash
+# Criar e ativar o ambiente
 python -m venv venv
-# No Windows: venv\Scripts\activate
-# No Mac/Linux: source venv/bin/activate
+# Windows: venv\Scripts\activate
+# Linux/Mac: source venv/bin/activate
 
+# Instalar bibliotecas
 pip install -r requirements.txt
 ```
 
-### 2. Otimização (Opcional mas recomendado)
+## Como Utilizar
 
-O gargalo do treino é ficar lendo `.avi` toda hora. Fiz um script `preprocess_cache.py` que salva os frames em `.npy`.
-Roda ele uma vez e o treino voa depois:
+### 1. Otimização de Dados (Recomendado)
+
+O treinamento direto em arquivos `.avi` pode ser lento devido à decodificação de vídeo em tempo real. O script abaixo extrai os frames e os salva como arquivos NumPy (`.npy`), acelerando drasticamente o carregamento.
 
 ```bash
 python src/preprocess_cache.py
 ```
 
-### 3. Treino
+### 2. Treinamento
 
-Se rodou o cache:
+Para treinar o modelo do zero:
+
 ```bash
+# Se rodou o preprocessamento (mais rápido):
 python src/train.py --use-cache
-```
 
-Se não, vai direto (mas demora mais):
-```bash
+# Se preferir ler direto dos vídeos:
 python src/train.py
 ```
 
-Dá pra ajustar epochs, batch size etc. Dá uma olhada no `--help` ou no código.
+Principais argumentos:
+- `--epochs`: Número de épocas (padrão: 20)
+- `--batch-size`: Tamanho do lote (padrão: 16)
+- `--lr`: Taxa de aprendizado
+- `--workers`: Threads para carregamento de dados
 
-### 4. Testando o modelo
+### 3. Avaliação e Métricas
 
-Quer ver se funciona mesmo? Tem uns scripts na pasta `scripts/`:
+Para gerar a matriz de confusão, curvas ROC e relatório de métricas (F1-Score, Precisão, Recall) no conjunto de validação:
 
-**Ver métricas (Matriz de confusão, ROC, F1):**
 ```bash
 python scripts/evaluate_metrics.py
 ```
-Isso salva uns gráficos bonitos na pasta `results/`.
+Os resultados serão salvos na pasta `results/`.
 
-**Testar num vídeo específico:**
-```bash
-python scripts/predict.py --video "caminho/do/video.avi"
-```
+### 4. Inferência (Demo)
 
-**Demo Visual (Overlay):**
-Esse é legal pra mostrar. Roda o vídeo desenhando a probabilidade de violência em tempo real.
+Para testar o modelo em vídeos novos ou visualizar o funcionamento em tempo real (overlay com probabilidades):
+
 ```bash
-# Pega um aleatório da validação
+# Testar em um vídeo específico
+python scripts/demo_video.py --video "caminho/do/video.avi"
+
+# Testar em uma amostra aleatória do conjunto de validação
 python scripts/demo_video.py --sample
 
-# Ou num arquivo seu
-python scripts/demo_video.py --video "briga_na_rua.avi"
+# Salvar o resultado em vídeo
+python scripts/demo_video.py --sample --save output.mp4
 ```
 
-## Estrutura dos Arquivos
+## Estrutura do Código
 
-- `src/`: O código fonte de verdade (dataset, modelo, treino).
-- `scripts/`: Scripts auxiliares pra avaliar e rodar demo.
-- `docs/`: Documentação mais detalhada do projeto.
-- `models/`: Onde ficam os pesos salvos (`.pt`).
+- **`src/`**: Núcleo do projeto.
+    - `dataset.py`: Carregamento e pré-processamento (Pipeline PyTorch).
+    - `model.py`: Definição da arquitetura (ResNet18 adaptada).
+    - `train.py`: Loop de treinamento e validação.
+- **`scripts/`**: Utilitários para inferência e análise.
+    - `evaluate_metrics.py`: Geração de gráficos e métricas detalhadas.
+    - `demo_video.py`: Visualização em tempo real.
+- **`models/`**: Onde os checkpoints (`.pt`) são salvos.
 
 ## Referência
 
-Baseado no paper do RWF-2000:
-Cheng, M., Cai, K., & Li, M. (2021). RWF-2000: An Open Large Scale Video Database for Violence Detection.
+Baseado no artigo original do RWF-2000:
+*Cheng, M., Cai, K., & Li, M. (2021). RWF-2000: An Open Large Scale Video Database for Violence Detection.*

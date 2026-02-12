@@ -1,0 +1,12 @@
+RWF-2000/
+frame_cache/
+
+.DS_Store
+
+__pycache__/
+*.pyc
+venv/
+
+models/*.pt
+results/*.json
+results/*.png
